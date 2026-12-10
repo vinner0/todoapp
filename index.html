@@ -1,0 +1,1024 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>My To-Do</title>
+<script>
+  try {
+    const saved = localStorage.getItem('todos-theme');
+    const dark = saved ? saved === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+    document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+  } catch { document.documentElement.dataset.theme = 'light'; }
+</script>
+<style>
+  :root {
+    --bg: #f5f6f8; --card: #fff; --text: #1f2933; --muted: #5b6573; --line: #e1e5ea;
+    --accent: #2563eb; --accent-text: #2563eb; --todo: #94a3b8; --doing: #f59e0b; --done: #15803d; --danger: #dc2626;
+    --high-bg: #fef2f2; --high-line: #fca5a5; --done-bg: #f0fdf4; --done-line: #86efac; --med: #b45309; --med-line: #fcd34d;
+    --tag-bg-l: 90%; --tag-fg-l: 28%;
+    color-scheme: light;
+  }
+  [data-theme="dark"] {
+    --bg: #0f172a; --card: #1e293b; --text: #e2e8f0; --muted: #94a3b8; --line: #334155;
+    --accent: #2563eb; --accent-text: #93c5fd; --todo: #64748b; --doing: #fbbf24; --done: #4ade80; --danger: #f87171;
+    --high-bg: #3b1219; --high-line: #7f1d1d; --done-bg: #0f2e1c; --done-line: #166534; --med: #fbbf24; --med-line: #78350f;
+    --tag-bg-l: 24%; --tag-fg-l: 82%;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); }
+  header { background: linear-gradient(135deg, #1e3a8a, #2563eb 55%, #7c3aed); color: #fff; box-shadow: 0 4px 14px rgba(30, 58, 138, 0.35); }
+  .wrap { max-width: 720px; margin: 0 auto; padding: 0 16px; }
+  header .wrap { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; padding-top: 22px; padding-bottom: 22px; }
+  h1 { font-size: 2.2rem; font-weight: 800; letter-spacing: 0.02em; line-height: 1.1; margin: 0; text-shadow: 0 2px 6px rgba(0, 0, 0, 0.25); }
+  .tagline { margin: 4px 0 0; font-size: 0.9rem; opacity: 0.85; }
+  header .tab { background: rgba(255, 255, 255, 0.15); border-color: rgba(255, 255, 255, 0.45); color: #fff; }
+  header .tab.active { background: #fff; border-color: #fff; color: var(--accent); }
+  nav { display: flex; gap: 4px; }
+  button, .btn, select, input { font: inherit; }
+  select, input { background: var(--card); color: var(--text); }
+  input::placeholder { color: var(--muted); }
+  button, .btn { cursor: pointer; border: 1px solid var(--line); background: var(--card); color: var(--text); border-radius: 8px; padding: 6px 12px; }
+  button:hover, .btn:hover { border-color: var(--accent); }
+  .tab.active, .filter.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+  main { padding: 20px 0 40px; }
+  #add-form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 16px; }
+  #add-form .break { flex-basis: 100%; height: 0; }
+  #new-task { flex: 1; min-width: 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; }
+  #new-priority { padding: 10px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); }
+  #add-form button[type="submit"] { background: var(--accent); border-color: var(--accent); color: #fff; padding: 10px 18px; }
+  .field { display: inline-flex; align-items: center; gap: 2px; }
+  .mini { display: inline-flex; align-items: center; gap: 6px; font-size: 0.85rem; color: var(--muted); }
+  .mini input { padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; font-size: 0.9rem; }
+  .clear-date { border: none; background: transparent; color: var(--muted); padding: 4px 6px; }
+  .clear-date:hover { color: var(--danger); }
+  #filter-bar { display: flex; gap: 8px; margin-bottom: 12px; }
+  #search { flex: 1; min-width: 0; padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; }
+  #date-view { padding: 8px; border: 1px solid var(--line); border-radius: 8px; }
+  #filters { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+  #active-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 12px; }
+  #active-filters[hidden] { display: none; }
+  #list, #done-list { list-style: none; margin: 0; padding: 0; }
+  #done-heading { font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin: 24px 0 8px; }
+  .item { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; background: var(--card); border: 1px solid var(--line); border-left: 5px solid var(--todo); border-radius: 8px; padding: 10px 12px; margin-bottom: 8px; }
+  .item.s-doing { border-left-color: var(--doing); }
+  .item.p-high { border-color: var(--high-line); border-left-color: var(--danger); background: var(--high-bg); }
+  .item.p-high .text { color: var(--danger); font-weight: 600; }
+  .item.s-done { border-color: var(--done-line); border-left-color: var(--done); background: var(--done-bg); }
+  .item.s-done .text { text-decoration: line-through; color: var(--done); font-weight: normal; }
+  .text { flex: 1; word-break: break-word; cursor: text; }
+  .edit { flex: 1; padding: 4px 8px; border: 1px solid var(--accent); border-radius: 6px; }
+  .item select { padding: 4px 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--card); }
+  .prio { font-weight: 600; }
+  .prio.p-high { color: var(--danger); border-color: var(--high-line); }
+  .prio.p-med { color: var(--med); border-color: var(--med-line); }
+  .prio.p-low { color: var(--muted); }
+  .del { border: none; color: var(--muted); padding: 4px 8px; }
+  .del:hover { color: var(--danger); }
+  .expand { border: none; background: transparent; color: var(--muted); padding: 2px 6px; width: 28px; }
+  .tag { background: hsl(var(--hue) 70% var(--tag-bg-l)); color: hsl(var(--hue) 65% var(--tag-fg-l)); border: none; border-radius: 999px; padding: 0 8px; font-size: .8rem; }
+  .tag:hover { outline: 1px solid currentColor; }
+  .badge { font-size: 0.8rem; white-space: nowrap; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 0 8px; }
+  .badge.due.today { color: var(--accent-text); border-color: var(--accent-text); font-weight: 700; }
+  .badge.overdue { color: var(--danger); border-color: var(--high-line); font-weight: 600; }
+  .detail { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 8px 16px; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; }
+  .flash { animation: flash 2s ease-out; }
+  @keyframes flash { from { outline: 3px solid var(--accent); outline-offset: 2px; } to { outline: 3px solid transparent; outline-offset: 2px; } }
+  #toasts { position: fixed; bottom: 12px; left: 50%; transform: translateX(-50%); width: min(480px, calc(100% - 24px)); display: flex; flex-direction: column; gap: 8px; z-index: 10; pointer-events: none; }
+  .toast { pointer-events: auto; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; background: var(--card); border: 1px solid var(--line); color: var(--text); border-radius: 8px; padding: 10px 12px; }
+  .toast[hidden] { display: none; }
+  .toast.reminder { border-left: 5px solid var(--accent); }
+  .toast .msg { flex: 1 1 200px; word-break: break-word; }
+  .toast.more { color: var(--muted); font-size: 0.9rem; }
+  #empty { color: var(--muted); text-align: center; padding: 24px 0; }
+  .tools { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--line); }
+  .tools .spacer { flex: 1; }
+  #help h2 { font-size: 1.1rem; margin: 24px 0 8px; }
+  #help h2:first-child { margin-top: 0; }
+  #help ul { margin: 0; padding-left: 20px; }
+  #help .card { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 16px 20px; }
+  .muted { color: var(--muted); }
+  @media (max-width: 480px) {
+    #new-task { flex: 1 1 100%; }
+    #add-form .break { display: none; }
+    .text, .edit { flex-basis: calc(100% - 38px); }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <div>
+      <h1>✓ My To-Do</h1>
+      <p class="tagline">Plan it. Do it. Tick it off.</p>
+    </div>
+    <nav>
+      <button class="tab active" data-tab="tasks">Tasks</button>
+      <button class="tab" data-tab="help">Help</button>
+      <button id="theme-toggle" class="tab" type="button"></button>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <section id="tasks">
+    <form id="add-form">
+      <input id="new-task" placeholder="What needs doing?" maxlength="200" autocomplete="off" autofocus>
+      <button type="submit">Add</button>
+      <span class="break"></span>
+      <select id="new-priority" aria-label="Priority">
+        <option value="high">High</option>
+        <option value="med" selected>Medium</option>
+        <option value="low">Low</option>
+      </select>
+    </form>
+    <div id="filter-bar">
+      <input type="search" id="search" placeholder="Search  ( / )" aria-label="Search tasks" autocomplete="off">
+      <select id="date-view" aria-label="Date view">
+        <option value="all">Any date</option>
+        <option value="today">Today</option>
+        <option value="week" title="Next 7 days">This week</option>
+        <option value="overdue">Overdue</option>
+      </select>
+    </div>
+    <div id="filters"></div>
+    <div id="active-filters" hidden>
+      <button type="button" id="tag-pill" class="tag" title="Clear tag filter" hidden></button>
+      <button type="button" id="clear-filters">Clear filters</button>
+    </div>
+    <ul id="list"></ul>
+    <p id="empty">No tasks here.</p>
+    <div id="done-section" hidden>
+      <h2 id="done-heading">Completed</h2>
+      <ul id="done-list"></ul>
+    </div>
+    <div class="tools">
+      <button id="export">Export</button>
+      <label class="btn">Import<input type="file" id="import" accept=".json,application/json" hidden></label>
+      <span class="spacer"></span>
+      <button id="clear-done">Clear done</button>
+    </div>
+  </section>
+
+  <section id="help" hidden>
+    <div class="card">
+      <h2>What is this</h2>
+      <p>A personal to-do list. Each task has a priority (<b>High</b>, <b>Medium</b> or <b>Low</b>) and a status (<b>To Do</b>, <b>In Progress</b> or <b>Done</b>). Everything is saved in this browser on this PC. No internet or account is needed.</p>
+
+      <h2>What's built</h2>
+      <ul>
+        <li><b>2026-12-10</b>: Tags. Write <code>#word</code> anywhere in a task (e.g. "Pay rent #home") and it shows as a coloured chip after the text; click a chip to show only tasks with that tag. Also: the page now leaves room at the bottom while messages are showing, so <b>Show</b> can always bring a task into view, and typing a year into a details-panel date no longer saves half-typed years.</li>
+        <li><b>2026-12-10</b>: Search, keyboard shortcuts and Undo. The search box filters tasks as you type. Shortcuts: <code>/</code> search, <code>n</code> new task, <code>Esc</code> clear, <code>Ctrl+Z</code> undo a delete. Deleting a task or using Clear done no longer asks "Are you sure?"; instead an <b>Undo</b> button shows for 8 seconds.</li>
+        <li><b>2026-12-10</b>: Due dates and reminders. Set a Due date and a Remind time when adding a task, or later in its ▸ details panel. Rows show Today / Tomorrow / a red Overdue badge and a 🔔 reminder badge; open tasks with the same priority sort by due date. New date filter (Any date / Today / This week / Overdue) with counts. Reminders pop up as a banner at the bottom of the page, plus a desktop alert where the browser allows it.</li>
+        <li><b>2026-12-10</b>: Light and dark theme. Toggle in the header; your choice is remembered. First visit follows your system setting.</li>
+        <li><b>2026-12-10</b>: Colours and heading. High-priority tasks show in red, completed tasks in green. Bold gradient app heading.</li>
+        <li><b>2026-12-10</b>: Priority (High/Medium/Low), with open tasks sorted High first. Done tasks move down to a Completed section instead of disappearing.</li>
+        <li><b>2026-12-10</b>: v1. Add, edit and delete tasks; status dropdown; filters with counts; Clear done; Export/Import backup; this Help tab.</li>
+      </ul>
+
+      <h2>What you need to do</h2>
+      <ul id="help-todo"></ul>
+
+      <h2>How to use it</h2>
+      <ul>
+        <li><b>Open:</b> double-click <code>index.html</code>. Always open it in the same browser, because each browser keeps its own list.</li>
+        <li><b>Add:</b> type in the box, pick a priority (Medium by default), optionally a Due date and a Remind time, and press Enter. New tasks start as To Do.</li>
+        <li><b>Dates:</b> a task due today shows <b>Today</b>; one past its due date shows a red <b>Overdue</b> badge until it is Done. Use the date dropdown next to the search box to show only tasks due Today, This week (the next 7 days, including today) or Overdue. The numbers in it are counts.</li>
+        <li><b>Reminders:</b> set <b>Remind</b> to a date and time. When it is reached, a banner appears at the bottom of the page (<b>Show</b> jumps to the task, <b>Dismiss</b> hides it). If the page was closed, the reminder shows the next time you open it, marked "was due". Marking the task Done silences its reminder. Desktop alerts need the page to be opened from a web address (not a double-clicked file) and your permission; see "What you need to do" above.</li>
+        <li><b>Details:</b> click ▸ at the left of a task to open its details panel, where you can change or clear (✕) its Due date and Remind time. Click ▾ to close it. Only one panel is open at a time.</li>
+        <li><b>Change priority or status:</b> use the two dropdowns on the right of a task. Open tasks are sorted High, then Medium, then Low. High-priority tasks are shown in red; Done tasks are shown in green.</li>
+        <li><b>Completed:</b> setting a task to Done moves it down to the Completed section. Set it back to To Do or In Progress to move it up again.</li>
+        <li><b>Theme:</b> click <b>🌙 Dark</b> / <b>☀️ Light</b> at the top right. The choice is saved in this browser (key <code>todos-theme</code>).</li>
+        <li><b>Edit:</b> double-click the task text, change it, then press Enter (or Esc to cancel).</li>
+        <li><b>Delete:</b> click ✕. The task goes at once and a "Deleted …" message with an <b>Undo</b> button shows at the bottom for 8 seconds; click <b>Undo</b> (or press <code>Ctrl+Z</code>) to put it back in its old place, with its dates and reminder. Only the latest delete can be undone.</li>
+        <li><b>Clear done:</b> removes every Done task at once, with the same 8-second <b>Undo</b>. If there are none, a short message says so.</li>
+        <li><b>Search &amp; shortcuts:</b> type in the search box to show only tasks whose text contains those letters (any case). When you are not typing in a box: <code>/</code> jumps to search, <code>n</code> jumps to the new-task box, <code>Esc</code> clears the search (then the tag filter, then closes an open details panel, then hides the Undo message), and <code>Ctrl+Z</code> undoes the last delete. Inside a text box, <code>Ctrl+Z</code> is the normal text undo, and <code>Esc</code> in the search box clears it.</li>
+        <li><b>Tags:</b> type <code>#word</code> in the task text (it must start with a letter, so <code>#1</code> is not a tag; <code>#Work</code> and <code>#work</code> are the same tag). Tags show as coloured chips after the text. Click a chip to show only tasks with that tag; click it again, or click ✕ on the <b>#tag ✕</b> pill above the list, to stop. To change a task's tags, double-click its text and edit the <code>#words</code>. Search also finds tags.</li>
+        <li><b>Filter:</b> click All, To Do, In Progress or Done. The numbers are counts, and they respect the date, tag and search filters. <b>Clear filters</b> (shown while searching or filtering by a tag) resets the date, tag and search filters but keeps the status button.</li>
+        <li><b>Back up:</b> click <b>Export</b> to download a <code>.json</code> file. <b>Import</b> replaces the current list with a file you exported earlier.</li>
+        <li><b>Where the data lives:</b> the browser's local storage, key <code>todos</code>. Clearing browser data deletes it, so export first.</li>
+      </ul>
+
+      <h2>Next steps</h2>
+      <ul>
+        <li>Next round (see <code>SPEC-v2.md</code>): subtasks and notes in the details panel (search will then also look in notes and steps).</li>
+        <li>Possible later: sync across devices (see <code>PLAN.md</code>).</li>
+      </ul>
+    </div>
+  </section>
+</main>
+<div id="toasts" role="status" aria-live="polite"></div>
+
+<script>
+  const KEY = 'todos';
+  const EXPORT_KEY = 'todos-last-export';
+  const STATUSES = { todo: 'To Do', doing: 'In Progress', done: 'Done' };
+  const PRIORITIES = { high: 'High', med: 'Medium', low: 'Low' };
+  const PRIORITY_RANK = { high: 0, med: 1, low: 2 };
+
+  const DATE_VIEWS = { today: 'Today', week: 'This week', overdue: 'Overdue' };
+  const NOTIFY_ASKED_KEY = 'todos-notify-asked';
+
+  let todos = load();
+  let filter = 'all';
+  let dateView = 'all';
+  let tagFilter = null;
+  let searchQuery = '';
+  let openId = null;
+  let pendingRender = false;
+  let lastDay = todayStr();
+
+  function load() {
+    try {
+      const data = JSON.parse(localStorage.getItem(KEY));
+      if (!Array.isArray(data)) return [];
+      const list = data.map(t => normalize(t, false)).filter(Boolean);
+      // Persist ids generated for tasks/subtasks that had none, so they stay stable across loads.
+      const hasId = x => typeof x.id === 'string' && x.id;
+      const generated = data.some(r => r && typeof r === 'object' && typeof r.text === 'string' &&
+        (!hasId(r) || (Array.isArray(r.subtasks) && r.subtasks.some(s => s && typeof s.text === 'string' && s.text.trim() && !hasId(s)))));
+      if (generated) { try { localStorage.setItem(KEY, JSON.stringify(list)); } catch {} }
+      return list;
+    } catch {
+      return [];
+    }
+  }
+
+  function normalize(raw, fromImport) {
+    if (!raw || typeof raw !== 'object' || typeof raw.text !== 'string') return null;
+    if (fromImport && !raw.text.trim()) return null;
+    const remindAt = validRemind(raw.remindAt);
+    return {
+      id: !fromImport && typeof raw.id === 'string' && raw.id ? raw.id : uid(),
+      text: fromImport ? raw.text.trim() : raw.text,
+      status: Object.hasOwn(STATUSES, raw.status) ? raw.status : 'todo',
+      priority: Object.hasOwn(PRIORITIES, raw.priority) ? raw.priority : 'med',
+      created: typeof raw.created === 'string' ? raw.created : new Date().toISOString(),
+      due: validDue(raw.due),
+      remindAt,
+      reminded: remindAt ? raw.reminded === true : false,
+      notes: typeof raw.notes === 'string' ? raw.notes.slice(0, 2000) : '',
+      subtasks: Array.isArray(raw.subtasks)
+        ? raw.subtasks
+            .filter(s => s && typeof s.text === 'string' && s.text.trim())
+            .map(s => ({
+              id: !fromImport && typeof s.id === 'string' && s.id ? s.id : uid(),
+              text: s.text.trim().slice(0, 200),
+              done: s.done === true
+            }))
+        : []
+    };
+  }
+
+  function pad(n, w = 2) { return String(n).padStart(w, '0'); }
+  function fmtDay(d) { return `${pad(d.getFullYear(), 4)}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; }
+  function parseDay(str) { const [y, m, d] = str.split('-').map(Number); return new Date(y, m - 1, d); }
+  function todayStr() { return fmtDay(new Date()); }
+  function addDays(str, n) { const [y, m, d] = str.split('-').map(Number); return fmtDay(new Date(y, m - 1, d + n)); }
+  function formatDue(str) { return parseDay(str).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' }); }
+  function shortDay(d) { return d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' }); }
+  function toLocalInput(d) { return `${fmtDay(d)}T${pad(d.getHours())}:${pad(d.getMinutes())}`; }
+
+  function validDue(s) {
+    if (typeof s !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(s)) return null;
+    return fmtDay(parseDay(s)) === s ? s : null;
+  }
+
+  function validRemind(s) {
+    if (typeof s !== 'string' || !s) return null;
+    const d = new Date(s);
+    if (isNaN(d)) return null;
+    return /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(s) ? s : toLocalInput(d);
+  }
+
+  // "12 Dec 09:30"; with short=true and the reminder is today, just "09:30".
+  function remindLabel(s, short) {
+    const d = new Date(s);
+    const time = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    return short && s.slice(0, 10) === todayStr() ? time : `${shortDay(d)} ${time}`;
+  }
+
+  function dueState(t) {
+    if (!t.due) return null;
+    const today = todayStr();
+    if (t.due < today) return t.status !== 'done' ? 'overdue' : 'later';
+    if (t.due === today) return 'today';
+    return t.due <= addDays(today, 6) ? 'week' : 'later';
+  }
+
+  function inView(t, v) {
+    if (v === 'all') return true;
+    if (!t.due) return false;
+    const today = todayStr();
+    if (v === 'today') return t.due === today;
+    if (v === 'week') return t.due >= today && t.due <= addDays(today, 6);
+    if (v === 'overdue') return t.due < today && t.status !== 'done';
+    return true;
+  }
+
+  // ---- Tags: #word tokens in the task text, parsed on the fly, never stored ----
+  const TAG_RE = /(^|\s)#(\p{L}[\p{L}\p{N}_-]{0,29})/gu;
+
+  function parseTags(text) {
+    const tags = [];
+    for (const m of text.matchAll(TAG_RE)) {
+      const tag = m[2].toLowerCase();
+      if (!tags.includes(tag)) tags.push(tag);
+    }
+    return tags;
+  }
+
+  function displayText(text) {
+    const s = text.replace(TAG_RE, '$1').replace(/\s+/g, ' ').trim();
+    return s || text;
+  }
+
+  function tagHue(tag) {
+    let h = 5381;
+    for (let i = 0; i < tag.length; i++) h = (h * 33 + tag.charCodeAt(i)) >>> 0;
+    return (h % 12) * 30;
+  }
+
+  function makeChip(tag) {
+    const chip = document.createElement('button');
+    chip.type = 'button';
+    chip.className = 'tag';
+    chip.textContent = '#' + tag;
+    chip.style.setProperty('--hue', tagHue(tag));
+    chip.title = tagFilter === tag ? 'Stop filtering by #' + tag : 'Show only #' + tag;
+    chip.setAttribute('aria-pressed', String(tagFilter === tag));
+    chip.onclick = e => {
+      e.stopPropagation();
+      tagFilter = tagFilter === tag ? null : tag;
+      render();
+    };
+    return chip;
+  }
+
+  // skip: 'status' | 'date' | 'tag' | 'search' leaves that filter out (used for counts).
+  function passes(t, skip) {
+    if (skip !== 'status' && filter !== 'all' && t.status !== filter) return false;
+    if (skip !== 'date' && !inView(t, dateView)) return false;
+    if (skip !== 'tag' && tagFilter && !parseTags(t.text).includes(tagFilter)) return false;
+    if (skip !== 'search' && searchQuery && !t.text.toLowerCase().includes(searchQuery)) return false;
+    return true;
+  }
+
+  function anyFilter() {
+    return filter !== 'all' || dateView !== 'all' || !!tagFilter || !!searchQuery;
+  }
+
+  function clearFilters() {
+    dateView = 'all';
+    tagFilter = null;
+    searchQuery = '';
+    document.getElementById('search').value = '';
+  }
+
+  function resetAllFilters() {
+    clearFilters();
+    filter = 'all';
+  }
+
+  function save() {
+    try {
+      localStorage.setItem(KEY, JSON.stringify(todos));
+    } catch {
+      showToast({ key: 'save-error', text: 'Could not save: browser storage is unavailable or full. Export a backup.', timeout: 8000 });
+    }
+  }
+
+  function uid() {
+    return Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  }
+
+  function compareDue(a, b) {
+    if (a.due === b.due) return 0;
+    if (!a.due) return 1;
+    if (!b.due) return -1;
+    return a.due < b.due ? -1 : 1;
+  }
+
+  function render() {
+    pendingRender = false;
+    const filters = document.getElementById('filters');
+    filters.innerHTML = '';
+    for (const [key, label] of [['all', 'All'], ...Object.entries(STATUSES)]) {
+      const count = todos.filter(t => (key === 'all' || t.status === key) && passes(t, 'status')).length;
+      const b = document.createElement('button');
+      b.className = 'filter' + (filter === key ? ' active' : '');
+      b.textContent = `${label} (${count})`;
+      b.onclick = () => { filter = key; render(); };
+      filters.append(b);
+    }
+
+    const dv = document.getElementById('date-view');
+    for (const opt of dv.options) {
+      if (opt.value === 'all') continue;
+      const count = todos.filter(t => inView(t, opt.value) && passes(t, 'date')).length;
+      opt.textContent = `${DATE_VIEWS[opt.value]} (${count})`;
+    }
+    dv.value = dateView;
+
+    const visible = todos.filter(t => passes(t));
+    const active = visible
+      .filter(t => t.status !== 'done')
+      .sort((a, b) => PRIORITY_RANK[a.priority] - PRIORITY_RANK[b.priority] || compareDue(a, b));
+    const done = visible.filter(t => t.status === 'done');
+    fillList(document.getElementById('list'), active);
+    fillList(document.getElementById('done-list'), done);
+    document.getElementById('done-heading').textContent = `Completed (${done.length})`;
+    document.getElementById('done-section').hidden = done.length === 0;
+    const empty = document.getElementById('empty');
+    empty.hidden = active.length + done.length > 0;
+    empty.textContent = anyFilter() ? 'No tasks match these filters.' : 'No tasks here.';
+    document.getElementById('active-filters').hidden = !(tagFilter || searchQuery);
+    const pill = document.getElementById('tag-pill');
+    pill.hidden = !tagFilter;
+    if (tagFilter) {
+      pill.textContent = '#' + tagFilter + ' ✕';
+      pill.style.setProperty('--hue', tagHue(tagFilter));
+      pill.setAttribute('aria-label', 'Clear tag filter #' + tagFilter);
+    }
+    renderHelpTodo();
+  }
+
+  // R4: timers, storage events and reminder ticks must not rebuild the list while the user is typing in it.
+  function listHasFocus() {
+    const a = document.activeElement;
+    return !!(a && a.closest && a.closest('#list, #done-list'));
+  }
+
+  function safeRender() {
+    if (listHasFocus()) { pendingRender = true; return; }
+    render();
+  }
+
+  function setStatus(t, v) {
+    t.status = v;
+    if (v === 'done') {
+      t.reminded = true;
+      removeBanner(t.id);
+    }
+    save();
+    render();
+  }
+
+  function dateField(labelText, type, value, onChange) {
+    const wrap = document.createElement('span');
+    wrap.className = 'field';
+    const label = document.createElement('label');
+    label.className = 'mini';
+    const input = document.createElement('input');
+    input.type = type;
+    input.value = value || '';
+    label.append(labelText + ' ', input);
+    const clear = document.createElement('button');
+    clear.type = 'button';
+    clear.className = 'clear-date';
+    clear.textContent = '✕';
+    clear.title = 'Clear';
+    clear.setAttribute('aria-label', 'Clear ' + labelText.toLowerCase());
+    input.onchange = () => { if (onChange) onChange(input.value || null); };
+    clear.onclick = () => {
+      if (!input.value) return;
+      input.value = '';
+      clear.blur();
+      if (onChange) onChange(null);
+    };
+    wrap.append(label, clear);
+    return wrap;
+  }
+
+  // Chrome fires change per typed year digit (0002, 0020, 0202…): ignore those until the year is real.
+  function partialYear(v) {
+    return !!v && Number(v.slice(0, 4)) < 1900;
+  }
+
+  function renderDetail(t) {
+    const d = document.createElement('div');
+    d.className = 'detail';
+    d.append(
+      dateField('Due', 'date', t.due, v => {
+        if (partialYear(v)) return;
+        t.due = validDue(v);
+        save();
+        safeRender();
+      }),
+      dateField('Remind', 'datetime-local', t.remindAt, v => {
+        if (partialYear(v)) return;
+        t.remindAt = validRemind(v);
+        t.reminded = false;
+        save();
+        safeRender();
+        if (t.remindAt) askNotifyPermission();
+      })
+    );
+    return d;
+  }
+
+  function fillList(list, items) {
+    list.innerHTML = '';
+    const today = todayStr();
+    for (const t of items) {
+      const li = document.createElement('li');
+      li.className = 'item s-' + t.status + ' p-' + t.priority;
+      li.dataset.id = t.id;
+      const open = openId === t.id;
+
+      const exp = document.createElement('button');
+      exp.type = 'button';
+      exp.className = 'expand';
+      exp.textContent = open ? '▾' : '▸';
+      exp.setAttribute('aria-expanded', String(open));
+      exp.setAttribute('aria-label', 'Details');
+      exp.title = 'Details';
+      exp.onclick = () => {
+        openId = open ? null : t.id;
+        render();
+        const again = document.querySelector(`[data-id="${CSS.escape(t.id)}"] .expand`);
+        if (again) again.focus();
+      };
+
+      const text = document.createElement('span');
+      text.className = 'text';
+      text.textContent = displayText(t.text);
+      text.title = 'Double-click to edit';
+      text.ondblclick = () => startEdit(text, t);
+      const chips = parseTags(t.text).map(makeChip);
+
+      const badges = [];
+      if (t.due) {
+        const st = dueState(t);
+        const b = document.createElement('span');
+        b.title = 'Due ' + formatDue(t.due);
+        if (st === 'overdue') {
+          b.className = 'badge overdue';
+          b.textContent = 'Overdue · ' + shortDay(parseDay(t.due));
+        } else {
+          b.className = 'badge due' + (st === 'today' && t.status !== 'done' ? ' today' : '');
+          b.textContent = t.due === today ? 'Today' : t.due === addDays(today, 1) ? 'Tomorrow' : formatDue(t.due);
+        }
+        badges.push(b);
+      }
+      if (t.remindAt && !t.reminded && t.status !== 'done') {
+        const b = document.createElement('span');
+        b.className = 'badge bell';
+        b.title = 'Reminder';
+        b.textContent = '🔔 ' + remindLabel(t.remindAt);
+        badges.push(b);
+      }
+
+      const sel = document.createElement('select');
+      sel.setAttribute('aria-label', 'Status');
+      for (const [key, label] of Object.entries(STATUSES)) {
+        const opt = new Option(label, key);
+        opt.selected = t.status === key;
+        sel.add(opt);
+      }
+      sel.onchange = () => setStatus(t, sel.value);
+
+      const prio = document.createElement('select');
+      prio.className = 'prio p-' + t.priority;
+      prio.setAttribute('aria-label', 'Priority');
+      for (const [key, label] of Object.entries(PRIORITIES)) {
+        const opt = new Option(label, key);
+        opt.selected = t.priority === key;
+        prio.add(opt);
+      }
+      prio.onchange = () => { t.priority = prio.value; save(); render(); };
+
+      const del = document.createElement('button');
+      del.className = 'del';
+      del.textContent = '✕';
+      del.title = 'Delete';
+      del.setAttribute('aria-label', 'Delete task');
+      del.onclick = () => deleteTasks([t.id], `Deleted "${t.text}"`);
+
+      li.append(exp, text, ...chips, ...badges, prio, sel, del);
+      if (open) li.append(renderDetail(t));
+      list.append(li);
+    }
+  }
+
+  function startEdit(span, t) {
+    const input = document.createElement('input');
+    input.className = 'edit';
+    input.value = t.text;
+    input.maxLength = 200;
+    span.replaceWith(input);
+    input.focus();
+    input.select();
+    let finished = false;
+    const finish = commit => {
+      if (finished) return;
+      finished = true;
+      const v = input.value.trim();
+      if (commit && v) { t.text = v; save(); }
+      render();
+    };
+    input.onkeydown = e => {
+      if (e.key === 'Enter') finish(true);
+      if (e.key === 'Escape') finish(false);
+    };
+    input.onblur = () => finish(true);
+  }
+
+  function renderHelpTodo() {
+    const ul = document.getElementById('help-todo');
+    const n = s => todos.filter(t => t.status === s).length;
+    let last = null;
+    try { last = localStorage.getItem(EXPORT_KEY); } catch {}
+    const today = todayStr();
+    const overdue = todos.filter(t => dueState(t) === 'overdue').length;
+    const dueToday = todos.filter(t => t.due === today && t.status !== 'done').length;
+    const items = [
+      `${n('todo')} task(s) To Do, ${n('doing')} In Progress.`,
+      overdue ? `${overdue} overdue task(s).` : 'Nothing overdue.',
+      `${dueToday} due today.`,
+      n('done') ? `${n('done')} Done task(s) you can remove with Clear done.` : 'No Done tasks to clear.',
+      last ? `Last backup: ${new Date(last).toLocaleString()}. Export again after big changes.`
+           : 'You have never exported a backup. Click Export on the Tasks tab.'
+    ];
+    ul.innerHTML = '';
+    for (const text of items) {
+      const li = document.createElement('li');
+      li.textContent = text;
+      ul.append(li);
+    }
+    const state = notifyState();
+    const li = document.createElement('li');
+    li.textContent = {
+      granted: 'Desktop alerts: on.',
+      default: 'Desktop alerts: off – click Enable.',
+      denied: 'Desktop alerts: blocked in browser settings (in-page banners still show).'
+    }[state] || 'Desktop alerts: not available here (in-page banners only).';
+    if (state === 'default') {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.id = 'notify-enable';
+      b.textContent = 'Enable desktop alerts';
+      b.onclick = () => askNotifyPermission(true);
+      li.append(' ', b);
+    }
+    ul.append(li);
+  }
+
+  // ---- Toasts and reminders ----
+  function showToast({ key, text, actions = [], timeout = 0, kind = '' }) {
+    const box = document.getElementById('toasts');
+    if (key) hideToast(key);
+    const el = document.createElement('div');
+    el.className = 'toast' + (kind ? ' ' + kind : '');
+    if (key) el.dataset.key = key;
+    const msg = document.createElement('span');
+    msg.className = 'msg';
+    msg.textContent = text;
+    el.append(msg);
+    for (const a of actions) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = a.label;
+      b.onclick = a.fn;
+      el.append(b);
+    }
+    box.append(el);
+    if (timeout) setTimeout(() => { el.remove(); padForToasts(); }, timeout);
+    padForToasts();
+    return el;
+  }
+
+  function hideToast(key) {
+    const old = document.querySelector(`#toasts [data-key="${CSS.escape(key)}"]`);
+    if (old) old.remove();
+    padForToasts();
+  }
+
+  // While toasts show, pad the page bottom by their height so any row can be scrolled clear of them.
+  function padForToasts() {
+    const box = document.getElementById('toasts');
+    const h = box.offsetHeight;
+    document.querySelector('main').style.paddingBottom = h ? Math.max(40, h + 12 + 16) + 'px' : '';
+  }
+
+  // Show at most 3 reminder banners (1 on narrow screens); older ones collapse into "…and N more reminders".
+  const narrowMq = matchMedia('(max-width: 480px)');
+  function capBanners() {
+    const box = document.getElementById('toasts');
+    const rems = [...box.querySelectorAll('.toast.reminder')];
+    const extra = Math.max(0, rems.length - (narrowMq.matches ? 1 : 3));
+    rems.forEach((el, i) => { el.hidden = i < extra; });
+    let more = box.querySelector('.toast.more');
+    if (!extra) { if (more) more.remove(); padForToasts(); return; }
+    if (!more) {
+      more = document.createElement('div');
+      more.className = 'toast more';
+    }
+    more.textContent = `…and ${extra} more reminder${extra === 1 ? '' : 's'}`;
+    box.insertBefore(more, box.querySelector('.toast.reminder:not([hidden])'));
+    padForToasts();
+  }
+
+  function showBanner(t) {
+    const id = t.id;
+    let text = '🔔 Reminder: ' + t.text;
+    if (Date.now() - new Date(t.remindAt).getTime() > 60000) text += ` (was due ${remindLabel(t.remindAt, true)})`;
+    showToast({
+      key: 'rem-' + id,
+      kind: 'reminder',
+      text,
+      actions: [
+        { label: 'Show', fn: () => { removeBanner(id); showTask(id); } },
+        { label: 'Dismiss', fn: () => removeBanner(id) }
+      ]
+    });
+    capBanners();
+  }
+
+  function removeBanner(id) {
+    hideToast('rem-' + id);
+    capBanners();
+  }
+
+  function notifyState() {
+    if (!('Notification' in window) || !window.isSecureContext) return 'unavailable';
+    return Notification.permission;
+  }
+
+  // Only call from click / submit / change handlers. force = the explicit "Enable desktop alerts" button.
+  function askNotifyPermission(force) {
+    try {
+      if (notifyState() !== 'default') return;
+      if (!force && localStorage.getItem(NOTIFY_ASKED_KEY)) return;
+      localStorage.setItem(NOTIFY_ASKED_KEY, '1');
+      Promise.resolve(Notification.requestPermission()).catch(() => {}).then(renderHelpTodo);
+    } catch {}
+  }
+
+  function fireReminder(t) {
+    t.reminded = true;
+    showBanner(t);
+    if (notifyState() === 'granted') {
+      try {
+        const id = t.id;
+        const n = new Notification('To-Do reminder', { body: t.text, tag: id });
+        n.onclick = () => { window.focus(); showTask(id); n.close(); };
+      } catch {}
+    }
+  }
+
+  function checkReminders() {
+    const now = Date.now();
+    let fired = false;
+    for (const t of todos) {
+      if (t.remindAt && !t.reminded && t.status !== 'done' && new Date(t.remindAt).getTime() <= now) {
+        fireReminder(t);
+        fired = true;
+      }
+    }
+    if (fired) save();
+    const day = todayStr();
+    if (fired || day !== lastDay) {
+      lastDay = day;
+      safeRender();
+    }
+  }
+
+  function showTab(name) {
+    document.querySelectorAll('.tab[data-tab]').forEach(b => b.classList.toggle('active', b.dataset.tab === name));
+    document.getElementById('tasks').hidden = name !== 'tasks';
+    document.getElementById('help').hidden = name !== 'help';
+  }
+
+  function showTask(id) {
+    const t = todos.find(x => x.id === id);
+    if (!t) return;
+    showTab('tasks');
+    if (!passes(t)) resetAllFilters();
+    openId = id;
+    render();
+    const li = document.querySelector(`#tasks [data-id="${CSS.escape(id)}"]`);
+    if (!li) return;
+    li.scrollIntoView({ block: 'center' });
+    // Keep the row clear of the fixed toast stack at the bottom.
+    const box = document.getElementById('toasts');
+    if (box.children.length) {
+      const overlap = li.getBoundingClientRect().bottom - (box.getBoundingClientRect().top - 8);
+      if (overlap > 0) window.scrollBy(0, Math.min(overlap, li.getBoundingClientRect().top - 8));
+    }
+    li.classList.add('flash');
+    setTimeout(() => li.classList.remove('flash'), 2000);
+  }
+
+  // ---- Undo (single level, valid for 8s) ----
+  let lastUndo = null;
+  let undoTimer = null;
+
+  function deleteTasks(ids, label) {
+    const gone = new Set(ids);
+    const items = [];
+    todos.forEach((task, index) => { if (gone.has(task.id)) items.push({ task, index }); });
+    if (!items.length) return;
+    lastUndo = { items };
+    todos = todos.filter(t => !gone.has(t.id));
+    if (gone.has(openId)) openId = null;
+    save();
+    render();
+    for (const id of gone) removeBanner(id);
+    showToast({ key: 'undo', text: label, actions: [{ label: 'Undo', fn: undo }], timeout: 8000 });
+    clearTimeout(undoTimer);
+    undoTimer = setTimeout(() => { lastUndo = null; }, 8000);
+  }
+
+  function undo() {
+    if (!lastUndo) return;
+    const { items } = lastUndo;
+    lastUndo = null;
+    clearTimeout(undoTimer);
+    for (const { task, index } of items) {
+      if (todos.some(x => x.id === task.id)) continue;
+      todos.splice(Math.min(index, todos.length), 0, task);
+    }
+    save();
+    render();
+    hideToast('undo');
+  }
+
+  // ---- Keyboard shortcuts ----
+  function isTypingTarget(el) {
+    return !!el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable);
+  }
+
+  function clearSearch() {
+    searchQuery = '';
+    document.getElementById('search').value = '';
+  }
+
+  function onGlobalKey(e) {
+    const typing = isTypingTarget(e.target);
+    if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && (e.key || '').toLowerCase() === 'z') {
+      if (!typing && lastUndo) { e.preventDefault(); undo(); }
+      return;
+    }
+    if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing || typing) return;
+    if (e.key === '/') {
+      e.preventDefault();
+      showTab('tasks');
+      document.getElementById('search').focus();
+    } else if (e.key === 'n' || e.key === 'N') {
+      e.preventDefault();
+      showTab('tasks');
+      document.getElementById('new-task').focus();
+    } else if (e.key === 'Escape') {
+      if (searchQuery) { clearSearch(); render(); }
+      else if (tagFilter) { tagFilter = null; render(); }
+      else if (openId) { openId = null; render(); }
+      else hideToast('undo');
+    }
+  }
+  document.addEventListener('keydown', onGlobalKey);
+
+  const newDue = dateField('Due', 'date', null, null);
+  const newRemind = dateField('Remind', 'datetime-local', null, null);
+  newDue.querySelector('input').id = 'new-due';
+  newRemind.querySelector('input').id = 'new-remind';
+  document.getElementById('add-form').append(newDue, newRemind);
+
+  document.getElementById('add-form').onsubmit = e => {
+    e.preventDefault();
+    const input = document.getElementById('new-task');
+    const v = input.value.trim();
+    if (!v) return;
+    const prioSel = document.getElementById('new-priority');
+    const dueInput = document.getElementById('new-due');
+    const remindInput = document.getElementById('new-remind');
+    const task = {
+      id: uid(),
+      text: v,
+      status: 'todo',
+      priority: prioSel.value,
+      created: new Date().toISOString(),
+      due: validDue(dueInput.value),
+      remindAt: validRemind(remindInput.value),
+      reminded: false,
+      notes: '',
+      subtasks: []
+    };
+    todos.push(task);
+    save();
+    input.value = '';
+    prioSel.value = 'med';
+    dueInput.value = '';
+    remindInput.value = '';
+    if (!passes(task)) resetAllFilters();
+    render();
+    if (task.remindAt) askNotifyPermission();
+  };
+
+  document.getElementById('date-view').onchange = e => { dateView = e.target.value; render(); };
+  document.getElementById('search').oninput = e => { searchQuery = e.target.value.trim().toLowerCase(); render(); };
+  document.getElementById('search').addEventListener('keydown', e => {
+    if (e.key !== 'Escape') return;
+    e.preventDefault();
+    clearSearch();
+    render();
+    e.target.blur();
+  });
+  document.getElementById('clear-filters').onclick = () => { clearFilters(); render(); };
+  document.getElementById('tag-pill').onclick = () => { tagFilter = null; render(); };
+
+  // A render held back while focus was in the list runs once focus leaves it. If a mouse/touch press is
+  // in progress, wait until it is released (and its click has run), so the rebuild of #filters or the
+  // list can't destroy the button being clicked between mousedown and mouseup.
+  let pointerDown = false;
+  function flushPendingRender() {
+    if (pendingRender && !pointerDown && !listHasFocus()) render();
+  }
+  document.addEventListener('pointerdown', () => { pointerDown = true; }, true);
+  for (const type of ['pointerup', 'pointercancel']) {
+    document.addEventListener(type, () => { pointerDown = false; setTimeout(flushPendingRender, 0); }, true);
+  }
+  for (const id of ['list', 'done-list']) {
+    document.getElementById(id).addEventListener('focusout', e => {
+      const next = e.relatedTarget;
+      if (pendingRender && !(next && next.closest && next.closest('#list, #done-list'))) setTimeout(flushPendingRender, 0);
+    });
+  }
+
+  narrowMq.addEventListener('change', capBanners);
+
+  document.getElementById('clear-done').onclick = () => {
+    const ids = todos.filter(t => t.status === 'done').map(t => t.id);
+    if (!ids.length) { showToast({ key: 'info', text: 'No Done tasks to clear.', timeout: 4000 }); return; }
+    deleteTasks(ids, `Removed ${ids.length} Done task(s)`);
+  };
+
+  document.getElementById('export').onclick = () => {
+    const blob = new Blob([JSON.stringify(todos, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `todos-${todayStr()}.json`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+    try { localStorage.setItem(EXPORT_KEY, new Date().toISOString()); } catch {}
+    renderHelpTodo();
+  };
+
+  document.getElementById('import').onchange = e => {
+    const file = e.target.files[0];
+    e.target.value = '';
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      let data;
+      try { data = JSON.parse(reader.result); } catch { alert('That file is not valid JSON.'); return; }
+      if (!Array.isArray(data)) { alert('That file is not a to-do export.'); return; }
+      const cleaned = data.map(t => normalize(t, true)).filter(Boolean);
+      if (confirm(`Replace your ${todos.length} task(s) with ${cleaned.length} imported task(s)?`)) {
+        todos = cleaned;
+        save();
+        resetAllFilters();
+        openId = null;
+        lastUndo = null;
+        hideToast('undo');
+        document.querySelectorAll('#toasts .toast.reminder').forEach(el => el.remove());
+        capBanners();
+        render();
+        checkReminders();
+      }
+    };
+    reader.readAsText(file);
+  };
+
+  const themeBtn = document.getElementById('theme-toggle');
+  function showTheme() {
+    const dark = document.documentElement.dataset.theme === 'dark';
+    themeBtn.textContent = dark ? '☀️ Light' : '🌙 Dark';
+    themeBtn.title = dark ? 'Switch to light theme' : 'Switch to dark theme';
+  }
+  themeBtn.onclick = () => {
+    const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+    document.documentElement.dataset.theme = next;
+    try { localStorage.setItem('todos-theme', next); } catch {}
+    showTheme();
+  };
+  showTheme();
+
+  document.querySelectorAll('.tab[data-tab]').forEach(btn => {
+    btn.onclick = () => showTab(btn.dataset.tab);
+  });
+
+  window.addEventListener('storage', e => {
+    if (e.key === KEY) { todos = load(); safeRender(); }
+  });
+
+  render();
+  checkReminders();
+  setInterval(checkReminders, 30000);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') checkReminders();
+  });
+</script>
+</body>
+</html>

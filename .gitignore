@@ -1,0 +1,9 @@
+# Export backups of personal to-do data
+todos-*.json
+
+# OS / editor clutter
+Thumbs.db
+desktop.ini
+.DS_Store
+.vscode/
+.claude/settings.local.json
