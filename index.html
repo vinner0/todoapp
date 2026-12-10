@@ -13,14 +13,14 @@
 </script>
 <style>
   :root {
-    --bg: #f5f6f8; --card: #fff; --text: #1f2933; --muted: #5b6573; --line: #e1e5ea;
+    --bg: #f97316; --card: #fff; --text: #1f2933; --muted: #5b6573; --line: #e1e5ea;
     --accent: #2563eb; --accent-text: #2563eb; --todo: #94a3b8; --doing: #f59e0b; --done: #15803d; --danger: #dc2626;
     --high-bg: #fef2f2; --high-line: #fca5a5; --done-bg: #f0fdf4; --done-line: #86efac; --med: #b45309; --med-line: #fcd34d;
     --tag-bg-l: 90%; --tag-fg-l: 28%;
     color-scheme: light;
   }
   [data-theme="dark"] {
-    --bg: #0f172a; --card: #1e293b; --text: #e2e8f0; --muted: #94a3b8; --line: #334155;
+    --bg: #c2410c; --card: #1e293b; --text: #e2e8f0; --muted: #94a3b8; --line: #334155;
     --accent: #2563eb; --accent-text: #93c5fd; --todo: #64748b; --doing: #fbbf24; --done: #4ade80; --danger: #f87171;
     --high-bg: #3b1219; --high-line: #7f1d1d; --done-bg: #0f2e1c; --done-line: #166534; --med: #fbbf24; --med-line: #78350f;
     --tag-bg-l: 24%; --tag-fg-l: 82%;
@@ -31,7 +31,7 @@
   header { background: linear-gradient(135deg, #1e3a8a, #2563eb 55%, #7c3aed); color: #fff; box-shadow: 0 4px 14px rgba(30, 58, 138, 0.35); }
   .wrap { max-width: 720px; margin: 0 auto; padding: 0 16px; }
   header .wrap { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; padding-top: 22px; padding-bottom: 22px; }
-  h1 { font-size: 2.2rem; font-weight: 800; letter-spacing: 0.02em; line-height: 1.1; margin: 0; text-shadow: 0 2px 6px rgba(0, 0, 0, 0.25); }
+  h1 { font-size: 2.2rem; font-weight: 800; letter-spacing: 0.02em; line-height: 1.1; margin: 0; color: #facc15; text-shadow: 0 2px 6px rgba(0, 0, 0, 0.25); }
   .tagline { margin: 4px 0 0; font-size: 0.9rem; opacity: 0.85; }
   header .tab { background: rgba(255, 255, 255, 0.15); border-color: rgba(255, 255, 255, 0.45); color: #fff; }
   header .tab.active { background: #fff; border-color: #fff; color: var(--accent); }
@@ -49,9 +49,9 @@
   #new-priority { padding: 10px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); }
   #add-form button[type="submit"] { background: var(--accent); border-color: var(--accent); color: #fff; padding: 10px 18px; }
   .field { display: inline-flex; align-items: center; gap: 2px; }
-  .mini { display: inline-flex; align-items: center; gap: 6px; font-size: 0.85rem; color: var(--muted); }
+  .mini { display: inline-flex; align-items: center; gap: 6px; font-size: 0.85rem; color: var(--text); }
   .mini input { padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; font-size: 0.9rem; }
-  .clear-date { border: none; background: transparent; color: var(--muted); padding: 4px 6px; }
+  .clear-date { border: none; background: transparent; color: var(--text); padding: 4px 6px; }
   .clear-date:hover { color: var(--danger); }
   #filter-bar { display: flex; gap: 8px; margin-bottom: 12px; }
   #search { flex: 1; min-width: 0; padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; }
@@ -91,7 +91,7 @@
   .toast.reminder { border-left: 5px solid var(--accent); }
   .toast .msg { flex: 1 1 200px; word-break: break-word; }
   .toast.more { color: var(--muted); font-size: 0.9rem; }
-  #empty { color: var(--muted); text-align: center; padding: 24px 0; }
+  #empty { color: var(--text); text-align: center; padding: 24px 0; }
   .tools { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--line); }
   .tools .spacer { flex: 1; }
   #help h2 { font-size: 1.1rem; margin: 24px 0 8px; }
@@ -168,6 +168,7 @@
 
       <h2>What's built</h2>
       <ul>
+        <li><b>2026-12-10</b>: New colours: the "My To-Do" heading is yellow and the page background is orange (a deeper orange in dark mode).</li>
         <li><b>2026-12-10</b>: Tags. Write <code>#word</code> anywhere in a task (e.g. "Pay rent #home") and it shows as a coloured chip after the text; click a chip to show only tasks with that tag. Also: the page now leaves room at the bottom while messages are showing, so <b>Show</b> can always bring a task into view, and typing a year into a details-panel date no longer saves half-typed years.</li>
         <li><b>2026-12-10</b>: Search, keyboard shortcuts and Undo. The search box filters tasks as you type. Shortcuts: <code>/</code> search, <code>n</code> new task, <code>Esc</code> clear, <code>Ctrl+Z</code> undo a delete. Deleting a task or using Clear done no longer asks "Are you sure?"; instead an <b>Undo</b> button shows for 8 seconds.</li>
         <li><b>2026-12-10</b>: Due dates and reminders. Set a Due date and a Remind time when adding a task, or later in its ▸ details panel. Rows show Today / Tomorrow / a red Overdue badge and a 🔔 reminder badge; open tasks with the same priority sort by due date. New date filter (Any date / Today / This week / Overdue) with counts. Reminders pop up as a banner at the bottom of the page, plus a desktop alert where the browser allows it.</li>
